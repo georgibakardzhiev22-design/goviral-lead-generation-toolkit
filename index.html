@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoViral Campaign Calculator</title>
+<style>
+:root{color-scheme:light;--ink:#17232f;--muted:#586878;--green:#116b53;--border:#dce5e3;--bg:#f4f7f6}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}main{max-width:1080px;margin:0 auto;padding:48px 24px}header{margin-bottom:28px}.brand{font-size:15px;font-weight:750;color:var(--green)}h1{font-size:clamp(29px,4vw,44px);line-height:1.15;letter-spacing:-.04em;margin:10px 0}p{color:var(--muted);margin:10px 0}.layout{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}.panel{background:white;border:1px solid var(--border);border-radius:16px;padding:24px}h2{font-size:20px;margin:0 0 16px}label{display:block;font-size:14px;font-weight:650;margin-top:14px}input{width:100%;margin-top:5px;border:1px solid #bac9c6;border-radius:8px;padding:11px 12px;font:inherit;color:var(--ink);background:white}input:focus{outline:2px solid #51b79a;outline-offset:2px}.results{display:grid;grid-template-columns:1fr 1fr;gap:12px}.metric{border:1px solid var(--border);border-radius:10px;padding:14px;min-width:0}.metric small{display:block;color:var(--muted)}output{display:block;font-size:clamp(20px,3vw,27px);font-weight:750;line-height:1.2;overflow-wrap:anywhere;margin-top:7px}.hero{background:#e8f6f0;border-color:#c4e6d8;grid-column:span 2}.hero output{color:var(--green)}.negative{color:#a42626!important}.note{font-size:13px;margin:18px 0 0}.error{color:#a42626;font-size:14px;min-height:20px}button{margin-top:16px;background:#fff;border:1px solid var(--border);border-radius:8px;padding:9px 14px;font:inherit;cursor:pointer}button:hover{background:#f0f7f3}footer{margin-top:24px;color:var(--muted);font-size:13px}@media(max-width:700px){main{padding:28px 16px}.layout{grid-template-columns:1fr}.panel{padding:18px}}@media(max-width:340px){.results{grid-template-columns:1fr}.hero{grid-column:span 1}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand">GoViral Lead Generation Toolkit</div>
+<h1>Campaign calculator</h1>
+<p>Estimate campaign costs, expected sales and break-even performance using your own assumptions.</p>
+</header>
+<div class="layout">
+<section class="panel">
+<h2>Campaign assumptions</h2>
+<form id="campaign" novalidate>
+<label for="spend">Advertising budget (€)</label><input id="spend" type="number" min="0" max="1000000000" step="0.01" value="200" required>
+<label for="fee">Agency fee (€)</label><input id="fee" type="number" min="0" max="1000000000" step="0.01" value="650" required>
+<label for="cpl">Expected cost per lead (€)</label><input id="cpl" type="number" min="0.01" max="1000000000" step="0.01" value="10" required>
+<label for="conversion">Lead-to-customer conversion rate (%)</label><input id="conversion" type="number" min="0" max="100" step="0.1" value="10" required>
+<label for="margin">Contribution per sale after direct costs (€)</label><input id="margin" type="number" min="0" max="1000000000" step="0.01" value="500" required>
+<button type="reset">Reset example</button>
+<p id="error" class="error" role="status"></p>
+</form>
+</section>
+<section class="panel" aria-label="Estimated campaign results">
+<h2>Estimated results</h2>
+<div class="results" aria-live="polite">
+<div class="metric hero"><small>Contribution after marketing costs</small><output id="net">—</output></div>
+<div class="metric"><small>Expected leads</small><output id="leads">—</output></div>
+<div class="metric"><small>Expected sales</small><output id="sales">—</output></div>
+<div class="metric"><small>Total marketing cost</small><output id="total">—</output></div>
+<div class="metric"><small>Break-even sales</small><output id="breakEven">—</output></div>
+<div class="metric"><small>Marketing ROI</small><output id="roi">—</output></div>
+<div class="metric"><small>Expected customer acquisition cost</small><output id="cac">—</output></div>
+</div>
+<p class="note">Estimates, not guarantees. Contribution excludes fixed overhead, taxes and other costs. Fractional sales represent expected averages, not actual customers.</p>
+</section>
+</div>
+<footer>Open-source demo · MIT License · Calculations run locally; no information is transmitted.</footer>
+</main>
+<script>
+function calculate(spend, fee, cpl, conversion, margin) {
+  const values = [spend,fee,cpl,conversion,margin];
+  if (!values.every(Number.isFinite) || spend < 0 || fee < 0 || cpl <= 0 || conversion < 0 || conversion > 100 || margin < 0) return null;
+  const total = spend + fee;
+  const leads = spend / cpl;
+  const sales = leads * conversion / 100;
+  const net = sales * margin - total;
+  return {total,leads,sales,net,breakEven: total === 0 ? 0 : margin > 0 ? Math.ceil(total / margin) : null,roi: total > 0 ? net / total * 100 : null,cac: sales > 0 ? total / sales : null};
+}
+const ids = ['spend','fee','cpl','conversion','margin'];
+const outputs = ['net','leads','sales','total','breakEven','roi','cac'];
+const form = document.getElementById('campaign');
+const euro = new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR',maximumFractionDigits:2});
+const number = new Intl.NumberFormat('en-IE',{maximumFractionDigits:2});
+function render() {
+  const inputs = ids.map(id=>document.getElementById(id));
+  const result = inputs.every(input=>input.validity.valid) ? calculate(...inputs.map(input=>input.valueAsNumber)) : null;
+  const error = document.getElementById('error');
+  document.getElementById('net').classList.toggle('negative',!!result && result.net < 0);
+  if (!result) {
+    error.textContent = 'Enter valid numbers; cost per lead must be positive and conversion must be between 0 and 100%.';
+    outputs.forEach(id=>document.getElementById(id).textContent='—'); return;
+  }
+  error.textContent = '';
+  for (const id of outputs) {
+    const v=result[id];
+    document.getElementById(id).textContent=v===null?'N/A':id==='roi'?number.format(v)+'%':['net','total','cac'].includes(id)?euro.format(v):number.format(v);
+  }
+}
+form.addEventListener('input',render);
+form.addEventListener('reset',()=>setTimeout(render,0));
+form.addEventListener('submit',e=>e.preventDefault());
+render();
+</script>
+</body>
+</html>
